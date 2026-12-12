@@ -1,1 +1,461 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MUCYO STORIES | Digital Library</title>
+<style>
+:root {
+ --gold:#d4af37;
+ --black:#080808;
+ --panel:#151515;
+ --white:#fff;
+}
+*{box-sizing:border-box}
+body{
+ margin:0;background:var(--black);color:white;
+ font-family:Arial,sans-serif;
+}
+header{
+ padding:22px 6%;display:flex;
+ justify-content:space-between;align-items:center;
+ border-bottom:1px solid #333;
+}
+.logo{color:var(--gold);font-size:25px;font-weight:bold}
+button{
+ background:var(--gold);color:black;border:0;
+ padding:12px 18px;border-radius:5px;
+ font-weight:bold;cursor:pointer;
+}
+.hero{text-align:center;padding:65px 15px}
+.hero h1{font-size:38px;color:var(--gold)}
+.hero p{color:#bbb}
+.container{padding:25px 6%}
+.books{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+ gap:22px;
+}
+.book{
+ background:var(--panel);padding:12px;
+ border:1px solid #333;border-radius:9px;
+}
+.book img{
+ width:100%;height:220px;object-fit:cover;
+ border-radius:5px;background:#222;
+}
+.book h3{color:var(--gold)}
+.book p{color:#aaa;font-size:13px}
+.admin{
+ display:none;background:#111;padding:25px;
+ margin:20px 6%;border:1px solid var(--gold);
+ border-radius:10px;
+}
+input,textarea{
+ width:100%;padding:13px;margin:8px 0 15px;
+ background:#222;color:white;border:1px solid #555;
+ border-radius:5px;
+}
+label{color:var(--gold)}
+.admin h2{color:var(--gold)}
+footer{
+ text-align:center;padding:30px;
+ border-top:1px solid #333;color:#aaa;
+}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">MUCYO STORIES</div>
+ <button onclick="openAdmin()">ADMIN</button>
+</header>
+
+<section class="hero">
+ <h1>Discover Amazing Stories</h1>
+ <p>Read, Learn and Experience the World Through Books.</p>
+ <button onclick="document.getElementById('library').scrollIntoView()">Explore Books</button>
+</section>
+
+<section class="container" id="library">
+ <h2 style="color:#d4af37">OUR DIGITAL LIBRARY</h2>
+ <div class="books" id="books"></div>
+</section>
+
+<div class="admin" id="admin">
+ <h2>ADMIN DASHBOARD</h2>
+ <label>Admin PIN</label>
+ <input type="password" id="pin" placeholder="Enter PIN">
+ <button onclick="login()">LOGIN</button>
+
+ <div id="dashboard" style="display:none">
+  <h2>Add New Book</h2>
+  <label>Book Title</label>
+  <input id="title" placeholder="Enter book title">
+
+  <label>Book Description</label>
+  <textarea id="description" placeholder="Description"></textarea>
+
+  <label>Book Cover</label>
+  <input type="file" id="cover" accept="image/*">
+
+  <label>PDF Book</label>
+  <input type="file" id="pdf" accept="application/pdf">
+
+  <button onclick="addBook()">PUBLISH BOOK</button>
+  <button onclick="logout()" style="background:#555;color:white">LOGOUT</button>
+  <h2>Manage Books</h2>
+  <div id="manage"></div>
+ </div>
+</div>
+
+<footer>
+ <h3 style="color:#d4af37">MUCYO STORIES</h3>
+ <p>Digital Books • Creative Stories • Knowledge</p>
+ <p>Contact: 0728980474</p>
+</footer>
+
+<script>
+const ADMIN_PIN = "2580";
+let books = [];
+
+function openAdmin(){
+ document.getElementById("admin").style.display="block";
+ document.getElementById("admin").scrollIntoView();
+}
+
+function login(){
+ if(document.getElementById("pin").value===ADMIN_PIN){
+  document.getElementById("dashboard").style.display="block";
+  renderManage();
+ }else alert("Wrong PIN!");
+}
+
+function logout(){
+ document.getElementById("dashboard").style.display="none";
+}
+
+function loadBooks(){
+ books=JSON.parse(localStorage.getItem("mucyoBooks")||"[]");
+ renderBooks();
+}
+
+function saveBooks(){
+ localStorage.setItem("mucyoBooks",JSON.stringify(books));
+}
+
+function addBook(){
+ const title=document.getElementById("title").value;
+ const description=document.getElementById("description").value;
+ const cover=document.getElementById("cover").files[0];
+ const pdf=document.getElementById("pdf").files[0];
+
+ if(!title||!cover||!pdf){
+  alert("Fill all required fields!");
+  return;
+ }
+
+ if(pdf.size>2*1024*1024){
+  alert("PDF irarenze 2MB. Koresha backend storage ku bitabo binini.");
+  return;
+ }
+
+ const reader1=new FileReader();
+ reader1.onload=function(){
+  const coverData=reader1.result;
+  const reader2=new FileReader();
+  reader2.onload=function(){
+   books.push({
+    id:Date.now(),
+    title,description,
+    cover:coverData,
+    pdf:reader2.result
+   });
+   saveBooks();
+   renderBooks();
+   renderManage();
+   alert("Book added successfully!");
+   document.getElementById("title").value="";
+   document.getElementById("description").value="";
+   document.getElementById("cover").value="";
+   document.getElementById("pdf").value="";
+  };
+  reader2.readAsDataURL(pdf);
+ };
+ reader1.readAsDataURL(cover);
+}
+
+function renderBooks(){
+ const area=document.getElementById("books");
+ area.innerHTML="";
+ books.forEach(book=>{
+  area.innerHTML+=`
+  <div class="book">
+   <img src="${book.cover}">
+   <h3>${escapeHTML(book.title)}</h3>
+   <p>${escapeHTML(book.description||"Mucyo Stories Digital Book")}</p>
+   <a href="${book.pdf}" download="${escapeHTML(book.title)}.pdf">
+    <button>DOWNLOAD PDF</button>
+   </a>
+  </div>`;
+ });
+}
+
+function renderManage(){
+ document.getElementById("manage").innerHTML=books.map(b=>`
+ <p>${escapeHTML(b.title)}
+ <button onclick="deleteBook(${b.id})">DELETE</button></p>
+ `).join("");
+}
+
+function deleteBook(id){
+ if(confirm("Delete this book?")){
+  books=books.filter(b=>b.id!==id);
+  saveBooks();
+  renderBooks();
+  renderManage();
+ }
+}
+
+function escapeHTML(value){
+ return String(value).replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",
+ '"':"&quot;","'":"&#39;"
+ })[c]);
+}
+
+loadBooks();
+</script>
+</body>
+  </html>
+  
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MUCYO STORIES | Digital Library</title>
+<style>
+:root {
+ --gold:#d4af37;
+ --black:#080808;
+ --panel:#151515;
+ --white:#fff;
+}
+*{box-sizing:border-box}
+body{
+ margin:0;background:var(--black);color:white;
+ font-family:Arial,sans-serif;
+}
+header{
+ padding:22px 6%;display:flex;
+ justify-content:space-between;align-items:center;
+ border-bottom:1px solid #333;
+}
+.logo{color:var(--gold);font-size:25px;font-weight:bold}
+button{
+ background:var(--gold);color:black;border:0;
+ padding:12px 18px;border-radius:5px;
+ font-weight:bold;cursor:pointer;
+}
+.hero{text-align:center;padding:65px 15px}
+.hero h1{font-size:38px;color:var(--gold)}
+.hero p{color:#bbb}
+.container{padding:25px 6%}
+.books{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+ gap:22px;
+}
+.book{
+ background:var(--panel);padding:12px;
+ border:1px solid #333;border-radius:9px;
+}
+.book img{
+ width:100%;height:220px;object-fit:cover;
+ border-radius:5px;background:#222;
+}
+.book h3{color:var(--gold)}
+.book p{color:#aaa;font-size:13px}
+.admin{
+ display:none;background:#111;padding:25px;
+ margin:20px 6%;border:1px solid var(--gold);
+ border-radius:10px;
+}
+input,textarea{
+ width:100%;padding:13px;margin:8px 0 15px;
+ background:#222;color:white;border:1px solid #555;
+ border-radius:5px;
+}
+label{color:var(--gold)}
+.admin h2{color:var(--gold)}
+footer{
+ text-align:center;padding:30px;
+ border-top:1px solid #333;color:#aaa;
+}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">MUCYO STORIES</div>
+ <button onclick="openAdmin()">ADMIN</button>
+</header>
+
+<section class="hero">
+ <h1>Discover Amazing Stories</h1>
+ <p>Read, Learn and Experience the World Through Books.</p>
+ <button onclick="document.getElementById('library').scrollIntoView()">Explore Books</button>
+</section>
+
+<section class="container" id="library">
+ <h2 style="color:#d4af37">OUR DIGITAL LIBRARY</h2>
+ <div class="books" id="books"></div>
+</section>
+
+<div class="admin" id="admin">
+ <h2>ADMIN DASHBOARD</h2>
+ <label>Admin PIN</label>
+ <input type="password" id="pin" placeholder="Enter PIN">
+ <button onclick="login()">LOGIN</button>
+
+ <div id="dashboard" style="display:none">
+  <h2>Add New Book</h2>
+  <label>Book Title</label>
+  <input id="title" placeholder="Enter book title">
+
+  <label>Book Description</label>
+  <textarea id="description" placeholder="Description"></textarea>
+
+  <label>Book Cover</label>
+  <input type="file" id="cover" accept="image/*">
+
+  <label>PDF Book</label>
+  <input type="file" id="pdf" accept="application/pdf">
+
+  <button onclick="addBook()">PUBLISH BOOK</button>
+  <button onclick="logout()" style="background:#555;color:white">LOGOUT</button>
+  <h2>Manage Books</h2>
+  <div id="manage"></div>
+ </div>
+</div>
+
+<footer>
+ <h3 style="color:#d4af37">MUCYO STORIES</h3>
+ <p>Digital Books • Creative Stories • Knowledge</p>
+ <p>Contact: 0728980474</p>
+</footer>
+
+<script>
+const ADMIN_PIN = "2580";
+let books = [];
+
+function openAdmin(){
+ document.getElementById("admin").style.display="block";
+ document.getElementById("admin").scrollIntoView();
+}
+
+function login(){
+ if(document.getElementById("pin").value===ADMIN_PIN){
+  document.getElementById("dashboard").style.display="block";
+  renderManage();
+ }else alert("Wrong PIN!");
+}
+
+function logout(){
+ document.getElementById("dashboard").style.display="none";
+}
+
+function loadBooks(){
+ books=JSON.parse(localStorage.getItem("mucyoBooks")||"[]");
+ renderBooks();
+}
+
+function saveBooks(){
+ localStorage.setItem("mucyoBooks",JSON.stringify(books));
+}
+
+function addBook(){
+ const title=document.getElementById("title").value;
+ const description=document.getElementById("description").value;
+ const cover=document.getElementById("cover").files[0];
+ const pdf=document.getElementById("pdf").files[0];
+
+ if(!title||!cover||!pdf){
+  alert("Fill all required fields!");
+  return;
+ }
+
+ if(pdf.size>2*1024*1024){
+  alert("PDF irarenze 2MB. Koresha backend storage ku bitabo binini.");
+  return;
+ }
+
+ const reader1=new FileReader();
+ reader1.onload=function(){
+  const coverData=reader1.result;
+  const reader2=new FileReader();
+  reader2.onload=function(){
+   books.push({
+    id:Date.now(),
+    title,description,
+    cover:coverData,
+    pdf:reader2.result
+   });
+   saveBooks();
+   renderBooks();
+   renderManage();
+   alert("Book added successfully!");
+   document.getElementById("title").value="";
+   document.getElementById("description").value="";
+   document.getElementById("cover").value="";
+   document.getElementById("pdf").value="";
+  };
+  reader2.readAsDataURL(pdf);
+ };
+ reader1.readAsDataURL(cover);
+}
+
+function renderBooks(){
+ const area=document.getElementById("books");
+ area.innerHTML="";
+ books.forEach(book=>{
+  area.innerHTML+=`
+  <div class="book">
+   <img src="${book.cover}">
+   <h3>${escapeHTML(book.title)}</h3>
+   <p>${escapeHTML(book.description||"Mucyo Stories Digital Book")}</p>
+   <a href="${book.pdf}" download="${escapeHTML(book.title)}.pdf">
+    <button>DOWNLOAD PDF</button>
+   </a>
+  </div>`;
+ });
+}
+
+function renderManage(){
+ document.getElementById("manage").innerHTML=books.map(b=>`
+ <p>${escapeHTML(b.title)}
+ <button onclick="deleteBook(${b.id})">DELETE</button></p>
+ `).join("");
+}
+
+function deleteBook(id){
+ if(confirm("Delete this book?")){
+  books=books.filter(b=>b.id!==id);
+  saveBooks();
+  renderBooks();
+  renderManage();
+ }
+}
+
+function escapeHTML(value){
+ return String(value).replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",
+ '"':"&quot;","'":"&#39;"
+ })[c]);
+}
+
+loadBooks();
+</script>
+</body>
+                                                         </html>
+  
